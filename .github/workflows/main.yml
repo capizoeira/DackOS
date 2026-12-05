@@ -1,0 +1,54 @@
+name: Zip to APK (DackOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: "Caminho do arquivo .zip no repositório"
+        required: true
+        default: "DackOS.zip"
+  push:
+    paths:
+      - "**.zip"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Extrair ZIP
+        run: |
+          ZIP_FILE="${{ github.event.inputs.zip_path || 'DackOS.zip' }}"
+          echo "Extraindo $ZIP_FILE..."
+          mkdir -p extracted_project
+          unzip -q "$ZIP_FILE" -d extracted_project
+
+          # Caso o zip tenha uma pasta raiz única dentro dele, ajusta o diretório
+          if [ ! -f "extracted_project/gradlew" ] && [ "$(find extracted_project -maxdepth 2 -name 'gradlew' | wc -l)" -eq 1 ]; then
+            SUBDIR=$(dirname "$(find extracted_project -maxdepth 2 -name 'gradlew')")
+            mv "$SUBDIR"/* extracted_project/ 2>/dev/null || true
+          fi
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Dar permissão e gerar APK debug
+        run: |
+          cd extracted_project
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload do APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DackOS-debug-apk
+          path: extracted_project/app/build/outputs/apk/debug/*.apk
