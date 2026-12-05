@@ -9,7 +9,7 @@ on:
         default: "DackOS.zip"
   push:
     paths:
-      - "**.zip"
+      - "DackOS.zip"
 
 jobs:
   build-apk:
